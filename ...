@@ -1,0 +1,159 @@
+import pygame
+import random
+
+# Inicializar Pygame
+pygame.init()
+
+# --- Configuración de la pantalla ---
+ancho_pantalla = 800
+alto_pantalla = 600
+pantalla = pygame.display.set_mode((ancho_pantalla, alto_pantalla))
+pygame.display.set_caption("Juego de la Serpiente")
+
+# --- Colores ---
+negro = (0, 0, 0)
+blanco = (255, 255, 255)
+rojo = (255, 0, 0)
+verde = (0, 255, 0)
+azul = (0, 0, 255) # Nuevo color para el texto de vidas/puntuación
+
+# --- Configuración de la serpiente ---
+tamano_serpiente = 20
+velocidad_serpiente = 15
+
+# --- Reloj para controlar la velocidad del juego ---
+reloj = pygame.time.Clock()
+
+def dibujar_serpiente(serpiente_lista):
+    """Dibuja cada segmento de la serpiente."""
+    for segmento in serpiente_lista:
+        pygame.draw.rect(pantalla, verde, [segmento[0], segmento[1], tamano_serpiente, tamano_serpiente])
+
+def generar_comida():
+    """Genera una nueva posición aleatoria para la comida."""
+    x = round(random.randrange(0, ancho_pantalla - tamano_serpiente) / 20.0) * 20.0
+    y = round(random.randrange(0, alto_pantalla - tamano_serpiente) / 20.0) * 20.0
+    return x, y
+
+def mostrar_mensaje(msj, color):
+    """Muestra un mensaje en el centro de la pantalla."""
+    fuente_estilo = pygame.font.SysFont("bahnschrift", 25)
+    texto_renderizado = fuente_estilo.render(msj, True, color)
+    rect_texto = texto_renderizado.get_rect(center=(ancho_pantalla / 2, alto_pantalla / 2))
+    pantalla.blit(texto_renderizado, rect_texto)
+
+def mostrar_puntuacion_vidas(puntuacion, vidas):
+    """Muestra la puntuación y las vidas en la esquina superior de la pantalla."""
+    fuente = pygame.font.SysFont("bahnschrift", 20)
+    texto_puntuacion = fuente.render("Puntuación: " + str(puntuacion), True, azul)
+    texto_vidas = fuente.render("Vidas: " + str(vidas), True, azul)
+    pantalla.blit(texto_puntuacion, [10, 10])
+    pantalla.blit(texto_vidas, [ancho_pantalla - texto_vidas.get_width() - 10, 10])
+
+def juego():
+    """Bucle principal del juego."""
+    juego_terminado = False
+    juego_perdido_por_vidas = False # Nuevo estado para cuando se acaban las vidas
+
+    # Posición y movimiento inicial de la serpiente
+    x1 = ancho_pantalla / 2
+    y1 = alto_pantalla / 2
+    x1_cambio = 0
+    y1_cambio = 0
+
+    # Lista de segmentos del cuerpo de la serpiente
+    serpiente_lista = []
+    longitud_serpiente = 1
+
+    # Posición inicial de la comida
+    comida_x, comida_y = generar_comida()
+
+    # Variables de juego
+    puntuacion = 0
+    vidas = 5 # Iniciamos con 5 vidas
+
+    while not juego_terminado:
+        while juego_perdido_por_vidas == True:
+            pantalla.fill(blanco)
+            mostrar_mensaje(f"¡Juego Terminado! Tu puntuación final: {puntuacion}. Presiona C para jugar de nuevo o Q para salir.", rojo)
+            pygame.display.update()
+
+            for evento in pygame.event.get():
+                if evento.type == pygame.KEYDOWN:
+                    if evento.key == pygame.K_q:
+                        juego_terminado = True
+                        juego_perdido_por_vidas = False
+                    if evento.key == pygame.K_c:
+                        juego() # Reinicia el juego
+
+        for evento in pygame.event.get():
+            if evento.type == pygame.QUIT:
+                juego_terminado = True
+            if evento.type == pygame.KEYDOWN:
+                if evento.key == pygame.K_LEFT and x1_cambio == 0:
+                    x1_cambio = -tamano_serpiente
+                    y1_cambio = 0
+                elif evento.key == pygame.K_RIGHT and x1_cambio == 0:
+                    x1_cambio = tamano_serpiente
+                    y1_cambio = 0
+                elif evento.key == pygame.K_UP and y1_cambio == 0:
+                    y1_cambio = -tamano_serpiente
+                    x1_cambio = 0
+                elif evento.key == pygame.K_DOWN and y1_cambio == 0:
+                    y1_cambio = tamano_serpiente
+                    x1_cambio = 0
+        
+        # Detectar colisión con los bordes
+        if x1 >= ancho_pantalla or x1 < 0 or y1 >= alto_pantalla or y1 < 0:
+            vidas -= 1
+            if vidas == 0:
+                juego_perdido_por_vidas = True
+            else:
+                # Reiniciar posición y estado de la serpiente después de perder una vida
+                x1 = ancho_pantalla / 2
+                y1 = alto_pantalla / 2
+                x1_cambio = 0
+                y1_cambio = 0
+                serpiente_lista = []
+                longitud_serpiente = 1
+                comida_x, comida_y = generar_comida() # Reposicionar comida
+
+        x1 += x1_cambio
+        y1 += y1_cambio
+
+        # Dibuja el fondo
+        pantalla.fill(blanco)
+
+        # Dibuja la comida
+        pygame.draw.rect(pantalla, rojo, [comida_x, comida_y, tamano_serpiente, tamano_serpiente])
+        
+        # Agrega la nueva cabeza de la serpiente a la lista
+        cabeza_serpiente = [x1, y1]
+        serpiente_lista.append(cabeza_serpiente)
+
+        # Mantiene la longitud de la serpiente
+        if len(serpiente_lista) > longitud_serpiente:
+            del serpiente_lista[0]
+
+        # Dibuja la serpiente
+        dibujar_serpiente(serpiente_lista)
+
+        # Muestra la puntuación y las vidas
+        mostrar_puntuacion_vidas(puntuacion, vidas)
+
+        # Actualiza la pantalla
+        pygame.display.update()
+
+        # Comprueba si la serpiente come la comida
+        if x1 == comida_x and y1 == comida_y:
+            comida_x, comida_y = generar_comida()
+            longitud_serpiente += 1
+            puntuacion += 10 # Cada comida suma 10 puntos
+
+        reloj.tick(velocidad_serpiente)
+
+    pygame.quit()
+    quit()
+
+# Inicia el juego
+juego()
